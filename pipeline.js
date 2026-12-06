@@ -1,0 +1,128 @@
+// 浏览器内的识别管线：对着原版页面暴露 window.HB.recognize(file)，
+// 返回值形状和桌面版 /ocr 的 JSON 一致，页面脚本因此一行都不用改。
+
+import { Ocr, loadChars } from "./ocr.js";
+import { extract } from "./extract.js";
+import * as P from "./parse.js";
+import { resizeLanczos } from "./imgproc.js";
+
+const CAP = 1600;
+let tiny = null, small = null, smallPending = null, tinyPending = null;
+
+const drop = () => document.getElementById("drop");
+const say = (html) => { const d = drop(); if (d) d.innerHTML = html; };
+
+async function fetchBuf(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + " " + res.status);
+  const total = Number(res.headers.get("content-length") || 0);
+  if (!res.body || !total) { onProgress?.(1); return res.arrayBuffer(); }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    onProgress?.(got / total);
+  }
+  const out = new Uint8Array(got);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out.buffer;
+}
+
+function session(url, onProgress) {
+  return fetchBuf(url, onProgress).then((buf) =>
+    ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }));
+}
+
+function bootOrt() {
+  ort.env.wasm.wasmPaths = new URL("vendor/", document.baseURI).href;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = "error";
+}
+
+function loadTiny() {
+  if (tiny) return Promise.resolve(tiny);
+  if (!tinyPending) {
+    tinyPending = (async () => {
+      bootOrt();
+      say("<b>正在加载识别模型</b> … 首次约 6MB");
+      const [det, rec, keys] = await Promise.all([
+        session("models/PP-OCRv6_tiny_det.onnx", (p) => say(`<b>正在加载识别模型</b> … ${Math.round(p * 100)}%`)),
+        session("models/PP-OCRv6_tiny_rec.onnx"),
+        fetch("models/keys_tiny.txt").then((r) => r.text()),
+      ]);
+      tiny = new Ocr(ort, det, rec, loadChars(keys));
+      return tiny;
+    })();
+  }
+  return tinyPending;
+}
+
+function loadSmall() {
+  if (small) return Promise.resolve(small);
+  if (!smallPending) {
+    smallPending = (async () => {
+      bootOrt();
+      const [det, rec, keys] = await Promise.all([
+        session("models/PP-OCRv6_small_det.onnx"),
+        session("models/PP-OCRv6_small_rec.onnx"),
+        fetch("models/keys_small.txt").then((r) => r.text()),
+      ]);
+      small = new Ocr(ort, det, rec, loadChars(keys));
+      return small;
+    })();
+  }
+  return smallPending;
+}
+
+async function toImageData(file) {
+  const bmp = await createImageBitmap(file, { colorSpaceConversion: "none" });
+  const cv = document.createElement("canvas");
+  cv.width = bmp.width;
+  cv.height = bmp.height;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0, 0, bmp.width, bmp.height);
+  const full = { data: img.data, width: bmp.width, height: bmp.height };
+  const k = Math.min(1, CAP / Math.max(full.width, full.height));
+  return k >= 1 ? full : resizeLanczos(full, Math.round(full.width * k), Math.round(full.height * k));
+}
+
+const STAGE = { rot: "已转正", zoom: "放大重认", small: "高精度重认", up: "整图放大", scale80: "复核" };
+
+async function recognize(file) {
+  const t0 = performance.now();
+  const img = await toImageData(file);
+  const tinyEng = await loadTiny();
+  let res = await extract(tinyEng, img);
+  if (!(res.mac && res.sn) || P.conf(res.lines) < 0.95) {
+    try {
+      const smallEng = await loadSmall();
+      const res2 = await extract(tinyEng, img, { small: smallEng });
+      if ((res2.mac && res2.sn) || !(res.mac && res.sn)) res = res2;
+    } catch (e) {
+      console.warn("高精度模型没跑起来", e);
+    }
+  }
+  say("<b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴");
+  const ok = Boolean(res.mac && res.sn);
+  return {
+    ok,
+    mac: res.mac || "",
+    sn: res.sn || "",
+    raw: (res.lines || []).map((l) => l.text),
+    size: [img.width, img.height],
+    stage: res.stage,
+    stageText: STAGE[res.stage] || "",
+    rotated: Boolean(res.rotated),
+    elapsed: (performance.now() - t0) / 1000,
+    error: ok ? "" : "没能同时识别出 MAC 和 SN，可手动补齐",
+  };
+}
+
+window.HB = { recognize, loadTiny, loadSmall };
+loadTiny().catch((e) => { say("<b>模型加载失败</b><br>" + e.message); console.error(e); });

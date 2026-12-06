@@ -1,95 +1,350 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="zh-CN"><meta charset="utf-8">
 <title>手环解锁码</title>
 <style>
-  :root {
-    --bg: #0f1115; --card: #171a21; --line: #262b35; --fg: #e8ecf3; --muted: #8b95a7;
-    --accent: #5b8def; --ok: #3ecf8e; --bad: #ef5b5b;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    display: flex; flex-direction: column; align-items: center; padding: 28px 18px 60px;
-  }
-  header { width: 100%; max-width: 640px; display: flex; align-items: baseline; gap: 10px; }
-  h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
-  .build { font-size: 11px; color: var(--muted); }
-  .seg { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-  .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 11px; font-size: 12px; cursor: pointer; }
-  .seg button.on { background: #263248; color: var(--fg); }
-  #drop {
-    width: 100%; max-width: 640px; margin-top: 18px; border: 1.5px dashed var(--line); border-radius: 14px;
-    padding: 34px 18px; text-align: center; color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s;
-  }
-  #drop.hot { border-color: var(--accent); background: #16203a; }
-  #drop b { color: var(--fg); font-weight: 600; }
-  #card {
-    width: 100%; max-width: 640px; margin-top: 18px; background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 18px; display: none;
-  }
-  #card.show { display: block; }
-  .code { font: 600 34px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; }
-  .code.bad { color: var(--bad); }
-  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-  .field { flex: 1 1 200px; }
-  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .field input {
-    width: 100%; background: #0d1017; border: 1px solid var(--line); border-radius: 8px; color: var(--fg);
-    padding: 8px 10px; font: 14px ui-monospace, Menlo, monospace;
-  }
-  .meta { margin-top: 12px; font-size: 12px; color: var(--muted); }
-  .meta.bad { color: var(--bad); }
-  .btn {
-    background: #22304a; color: var(--fg); border: 1px solid #2f4368; border-radius: 9px;
-    padding: 8px 14px; font-size: 13px; cursor: pointer;
-  }
-  .btn:active { transform: translateY(1px); }
-  #bar { width: 100%; max-width: 640px; height: 3px; background: var(--line); border-radius: 3px; margin-top: 14px; overflow: hidden; display: none; }
-  #bar.show { display: block; }
-  #bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  footer { max-width: 640px; margin-top: 26px; font-size: 12px; color: var(--muted); line-height: 1.7; }
-  details { margin-top: 12px; }
-  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
-  pre { white-space: pre-wrap; word-break: break-all; font: 12px/1.6 ui-monospace, Menlo, monospace; color: #b7c0d0; margin: 8px 0 0; }
+  :root{--o:#ff7e00;--od:#c95000;--ink:#18181c;--muted:#7c7c86;--line:#e7e7ec;--bg:#f5f5f7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:32px 16px 64px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+  h1{font-size:22px;margin:0}
+  .seg{display:flex;background:#ececf1;border-radius:10px;padding:3px;gap:2px;flex:none}
+  .seg button{background:transparent;color:var(--muted);font:600 13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;
+              padding:8px 12px;border-radius:8px;letter-spacing:.02em}
+  .seg button.on{background:#fff;color:var(--od);box-shadow:0 1px 2px rgba(0,0,0,.09)}
+  #build{font-size:11px;font-weight:500;color:var(--muted);background:#f0f0f4;
+         border-radius:20px;padding:2px 9px;vertical-align:middle;letter-spacing:0}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+  #drop{border:2px dashed #d8d8e0;border-radius:16px;padding:36px 16px;text-align:center;
+        color:var(--muted);cursor:pointer;background:#fff;transition:.18s}
+  #drop.hover{border-color:var(--o);background:#fff8f1;color:var(--od)}
+  #drop b{color:var(--ink)}
+  .card{margin-top:18px;background:#fff;border-radius:16px;padding:20px;display:none;
+        box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .card.show{display:block}
+  .code{font:700 40px/1.1 ui-monospace,Consolas,monospace;color:var(--od);letter-spacing:3px;
+        word-break:break-all}
+  .row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .row label{width:44px;color:var(--muted);font-size:13px}
+  .row input{flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;
+             font:14px ui-monospace,Consolas,monospace;letter-spacing:1px}
+  .row input:focus{outline:2px solid #ffd7b3;border-color:var(--o)}
+  button{border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;
+         background:var(--o);color:#fff}
+  button.ghost{background:#f1f1f5;color:var(--ink)}
+  button:active{transform:translateY(1px)}
+  .meta{color:var(--muted);font-size:12px;margin-top:12px}
+  .bad{color:#c5342c}
+  details{margin-top:14px;font-size:13px;color:var(--muted)}
+  pre{background:#f7f7fa;padding:10px;border-radius:8px;overflow:auto;margin:8px 0 0}
+  h2{font-size:13px;color:var(--muted);font-weight:600;margin:28px 0 8px;letter-spacing:.08em}
+  #hist{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+  #hist li{background:#fff;border-radius:10px;padding:10px 14px;display:flex;
+           justify-content:space-between;align-items:center;gap:12px;cursor:pointer;font-size:13px}
+  #hist li:hover{outline:1px solid #ffd7b3}
+  #hist .c{font:700 16px ui-monospace,Consolas,monospace;color:var(--od)}
+  #hist .s{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #mask{position:fixed;inset:0;z-index:99;display:none;pointer-events:none}
+  #mask.show{display:block}
+  #mask .box{position:absolute;inset:14px;border:3px dashed var(--o);border-radius:22px;
+            background:rgba(255,248,241,.93);display:flex;flex-direction:column;gap:8px;
+            align-items:center;justify-content:center;color:var(--od);
+            font-size:22px;font-weight:700;letter-spacing:.04em}
+  #mask small{color:var(--muted);font-size:13px;font-weight:500;letter-spacing:0}
+  #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-14px);z-index:200;
+         background:#18181c;color:#fff;padding:11px 18px;border-radius:11px;font-size:14px;
+         opacity:0;transition:.22s;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.bad{background:#c5342c}
 </style>
-</head>
-<body>
-<header>
-  <h1>手环解锁码</h1>
-  <span class="build" id="build">浏览器版</span>
-  <div class="seg" id="seg">
-    <button data-order="old" class="on">旧算法</button>
-    <button data-order="new">新算法</button>
+<div id="toast"></div>
+<div id="mask"><div class="box">松开鼠标，直接识别<small>整页任意位置都能放</small></div></div>
+<div class="wrap">
+  <div class="head">
+    <h1>手环解锁码 <span id="build">浏览器版</span></h1>
+    <div class="seg" id="algoseg">
+      <button data-algo="old" class="on">旧算法</button>
+      <button data-algo="new">新算法</button>
+    </div>
   </div>
-</header>
+  <p class="sub">拖到页面任意位置 · 或 Ctrl+V 粘贴微信截图 · 识别结果可手动修正</p>
 
-<div id="drop">
-  <b>拖一张截图进来</b><br>
-  也可以直接 Ctrl/Cmd+V 粘贴，或点这里选文件
+  <div id="drop"><b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴</div>
   <input type="file" id="file" accept="image/*" hidden>
-</div>
-<div id="bar"><i></i></div>
 
-<div id="card">
-  <div class="code" id="code">— — — — — — — — — —</div>
-  <div class="meta" id="meta"></div>
-  <div class="row">
-    <div class="field"><label>MAC / 蓝牙地址</label><input id="mac" spellcheck="false" placeholder="40:08:77:88:3C:75"></div>
-    <div class="field"><label>SN / 序列号</label><input id="sn" spellcheck="false" placeholder="73679/B6AFMN6WK01073"></div>
+  <div class="card" id="card">
+    <div class="code" id="code">----------</div>
+    <div class="row"><label>MAC</label><input id="mac" spellcheck="false" placeholder="12 位十六进制"></div>
+    <div class="row"><label>SN</label><input id="sn" spellcheck="false" placeholder="5位数字/14位"></div>
+    <div class="row">
+      <button id="copy">复制解锁码</button>
+      <button class="ghost" id="reset">重新拍照</button>
+      <span class="meta" id="meta"></span>
+    </div>
+    <details><summary>识别到的原始文本</summary><pre id="raw"></pre></details>
   </div>
-  <div class="row"><button class="btn" id="copy">复制解锁码</button></div>
-  <details><summary>识别到的原始文本</summary><pre id="raw"></pre></details>
+
+  <h2>最近</h2>
+  <ul id="hist"></ul>
 </div>
-
-<footer>
-  全程在本机浏览器里跑，图片不上传、不联网（除了第一次加载模型）。模型 PP-OCRv6（tiny 优先，必要时自动切 small 高精度）。
-  <div id="status" style="margin-top:10px"></div>
-</footer>
-
 <script src="vendor/ort.wasm.min.js"></script>
-<script type="module" src="app.js"></script>
-</body>
+<script type="module" src="pipeline.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const drop = $('#drop'), file = $('#file'), card = $('#card'),
+      codeEl = $('#code'), macEl = $('#mac'), snEl = $('#sn'),
+      metaEl = $('#meta'), rawEl = $('#raw'), histEl = $('#hist');
+
+const normMac = s => s.replace(/[^0-9A-Fa-f]/g, '').toUpperCase();
+const normSn  = s => s.trim().toUpperCase();
+
+async function sha256(str) {
+  const buf = new TextEncoder().encode(str);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+}
+
+let timer = 0, lastElapsed = 0;
+const segEl = $('#algoseg');
+let useNew = false;
+const algoText = () => (useNew ? '新算法' : '旧算法');
+function setAlgo(isNew, force) {
+  useNew = isNew;
+  for (const b of segEl.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.algo === 'new') === useNew);
+  if (force) recalc(true);
+}
+async function recalc(force = false) {
+  const mac = normMac(macEl.value), sn = normSn(snEl.value);
+  const okMac = /^[0-9A-F]{12}$/.test(mac);
+  const okSn  = /^\d{5}\/[0-9A-Z]{14}$/.test(sn);
+  if (!okMac || !okSn) {
+    codeEl.textContent = '----------';
+    codeEl.style.color = '#c9c9d2';
+    metaEl.className = 'meta bad';
+    metaEl.textContent = !okMac ? 'MAC 需要 12 位 0-9A-F' : 'SN 需要 5 位数字 + / + 14 位';
+    await settle(false, '', force);
+    return false;
+  }
+  const h = await sha256((useNew ? sn + mac : mac + sn) + 'XIAOMI');
+  let code = '';
+  for (let i = 0; i < 10; i++) code += (h[i] % 10).toString();
+  codeEl.textContent = code;
+  codeEl.style.color = '';
+  metaEl.className = 'meta';
+  metaEl.textContent = 'MAC ' + mac + '  ·  SN ' + sn + '  ·  ' + algoText() +
+    (lastElapsed ? '  ·  识别 ' + lastElapsed.toFixed(1) + 's' : '');
+  clearTimeout(timer);
+  timer = setTimeout(() => save({ code, mac, sn, order: useNew ? 'new' : 'old' }), 400);
+  await settle(true, code, force);
+  return true;
+}
+
+// —— 够了位数就自动复制并响一声；不够就响低音提醒 ——
+let audioCtx = null, lastValid = null;
+function beep(kind) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const seq = kind === 'ok'
+      ? [[880, 0, .07], [1320, .075, .11]]
+      : [[220, 0, .16], [175, .17, .22]];
+    for (const [f, at, dur] of seq) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const t0 = audioCtx.currentTime + at;
+      o.type = kind === 'ok' ? 'sine' : 'square';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(kind === 'ok' ? 0.16 : 0.09, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+  } catch (e) { /* 浏览器不给放声音就算了 */ }
+}
+
+let toastTimer = 0;
+function toast(text, bad) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = bad ? 'bad' : ''; }, 1800);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+
+// 浏览器只允许在「用户手势」后几秒内写剪贴板，识别一慢就过期。
+// 所以在拖图的瞬间先挂一个 Promise 到剪贴板，等结果出来再兑现。
+let clipResolve = null, clipWrite = null;
+function armClipboard() {
+  clipResolve = null;
+  clipWrite = null;
+  if (!window.ClipboardItem) return false;
+  try {
+    const p = new Promise(res => { clipResolve = res; });
+    clipWrite = navigator.clipboard.write([new ClipboardItem({ 'text/plain': p })]);
+    clipWrite.catch(() => {});
+    return true;
+  } catch (e) { clipResolve = null; clipWrite = null; return false; }
+}
+async function pushClipboard(code) {
+  if (!clipResolve) return false;
+  const fn = clipResolve, w = clipWrite;
+  clipResolve = null;
+  clipWrite = null;
+  fn(new Blob([code], { type: 'text/plain' }));
+  try { await w; return true; } catch (e) { return false; }
+}
+
+async function settle(valid, code, force) {
+  if (valid) {
+    if (force || lastValid !== true) {
+      let ok = await pushClipboard(code);    // 拖图时就挂好的通道
+      if (!ok) ok = await copyText(code);    // 退化方案
+      toast(ok ? '已复制  ' + code : '码已算出，点「复制解锁码」');
+      if (force || lastValid === false) beep('ok');
+    }
+  } else if (force || lastValid === true) {
+    beep('bad');
+    toast('位数不够 / 格式不对，请核对', true);
+  }
+  lastValid = valid;
+}
+
+function save(item) {
+  const all = load().filter(x => !(x.code === item.code && x.sn === item.sn));
+  all.unshift({ ...item, t: Date.now() });
+  localStorage.setItem('unlock_hist', JSON.stringify(all.slice(0, 10)));
+  render();
+}
+function load() {
+  try { return JSON.parse(localStorage.getItem('unlock_hist') || '[]'); } catch (e) { return []; }
+}
+function render() {
+  const all = load();
+  histEl.innerHTML = '';
+  for (const it of all) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="c">' + it.code + '</span><span class="s">' + it.sn + '</span>';
+    li.onclick = () => navigator.clipboard.writeText(it.code);
+    histEl.appendChild(li);
+  }
+}
+
+async function send(f) {
+  file.value = '';
+  drop.innerHTML = '<b>识别中…</b>';
+  const t0 = performance.now();
+  armClipboard();   // 必须在拖动/粘贴这一刻调用，晚了浏览器就不让写剪贴板
+  try {
+    const j = await window.HB.recognize(f);
+    card.classList.add('show');
+    // 不论成功失败，都先把认出来的部分填上，让用户在原地补齐
+    macEl.value = j.mac || '';
+    snEl.value = j.sn || '';
+    rawEl.textContent = (j.raw || []).join('\n');
+    lastElapsed = (performance.now() - t0) / 1000;
+    if (!j.ok) {
+      codeEl.textContent = '识别失败';
+      codeEl.style.color = '#c5342c';
+      metaEl.className = 'meta bad';
+      metaEl.textContent = (j.error || '没认全') + '　·　上面把缺的补上，填齐自动出码';
+      lastValid = false;
+      beep('bad');
+      toast('没认全，手动补齐', true);
+      return;
+    }
+    await recalc(true);
+    if (j.size && j.size[0]) {
+      metaEl.textContent += '  ·  ' + j.size[0] + '×' + j.size[1];
+    }
+    if (j.stageText) {
+      metaEl.textContent += '  ·  ' + j.stageText;
+    }
+    if (j.rotated) {
+      metaEl.textContent += '  ·  已转正';
+    }
+    if (j.elapsed) {
+      metaEl.textContent += '  ·  ' + j.elapsed + 's';
+    }
+  } catch (e) {
+    card.classList.add('show');
+    codeEl.textContent = '识别失败';
+    codeEl.style.color = '#c5342c';
+    metaEl.className = 'meta bad';
+    metaEl.textContent = String(e.message || e);
+    lastValid = false;
+    beep('bad');
+    toast('出错了，手动填一下', true);
+  } finally {
+    drop.innerHTML = '<b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴';
+  }
+}
+
+drop.onclick = () => file.click();
+file.onchange = e => e.target.files[0] && send(e.target.files[0]);
+
+// —— 整页拖拽：拖到窗口任意位置都算 ——
+const mask = $('#mask');
+let dragDepth = 0;
+const hasFiles = e => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+const hideMask = () => { dragDepth = 0; mask.classList.remove('show'); drop.classList.remove('hover'); };
+
+window.addEventListener('dragenter', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  mask.classList.add('show');
+  drop.classList.add('hover');
+});
+window.addEventListener('dragover', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+window.addEventListener('dragleave', e => {
+  // dragleave 时 types 有时是空的，所以这里不做判断，只减计数
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) hideMask();
+});
+window.addEventListener('dragend', hideMask);
+window.addEventListener('blur', hideMask);
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  mask.classList.remove('show');
+  drop.classList.remove('hover');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if ((f.type || '').startsWith('image/')) send(f);
+  else metaEl.textContent = '只支持图片文件：' + f.name;
+});
+document.addEventListener('paste', e => {
+  for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { send(it.getAsFile()); break; }
+});
+macEl.oninput = () => recalc(false);
+snEl.oninput = () => recalc(false);
+segEl.onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const next = b.dataset.algo === 'new';
+  if (next === useNew) return;
+  setAlgo(next, card.classList.contains('show'));
+};
+$('#copy').onclick = async () => {
+  await navigator.clipboard.writeText(codeEl.textContent);
+  const b = $('#copy'); b.textContent = '已复制';
+  setTimeout(() => b.textContent = '复制解锁码', 1200);
+};
+$('#reset').onclick = () => { card.classList.remove('show'); drop.scrollIntoView({ behavior: 'smooth' }); };
+render();
+</script>
 </html>
