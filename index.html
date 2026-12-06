@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手环解锁码</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #171a21; --line: #262b35; --fg: #e8ecf3; --muted: #8b95a7;
+    --accent: #5b8def; --ok: #3ecf8e; --bad: #ef5b5b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 28px 18px 60px;
+  }
+  header { width: 100%; max-width: 640px; display: flex; align-items: baseline; gap: 10px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  .build { font-size: 11px; color: var(--muted); }
+  .seg { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 11px; font-size: 12px; cursor: pointer; }
+  .seg button.on { background: #263248; color: var(--fg); }
+  #drop {
+    width: 100%; max-width: 640px; margin-top: 18px; border: 1.5px dashed var(--line); border-radius: 14px;
+    padding: 34px 18px; text-align: center; color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  #drop.hot { border-color: var(--accent); background: #16203a; }
+  #drop b { color: var(--fg); font-weight: 600; }
+  #card {
+    width: 100%; max-width: 640px; margin-top: 18px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px; display: none;
+  }
+  #card.show { display: block; }
+  .code { font: 600 34px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; }
+  .code.bad { color: var(--bad); }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .field { flex: 1 1 200px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input {
+    width: 100%; background: #0d1017; border: 1px solid var(--line); border-radius: 8px; color: var(--fg);
+    padding: 8px 10px; font: 14px ui-monospace, Menlo, monospace;
+  }
+  .meta { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .meta.bad { color: var(--bad); }
+  .btn {
+    background: #22304a; color: var(--fg); border: 1px solid #2f4368; border-radius: 9px;
+    padding: 8px 14px; font-size: 13px; cursor: pointer;
+  }
+  .btn:active { transform: translateY(1px); }
+  #bar { width: 100%; max-width: 640px; height: 3px; background: var(--line); border-radius: 3px; margin-top: 14px; overflow: hidden; display: none; }
+  #bar.show { display: block; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  footer { max-width: 640px; margin-top: 26px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  pre { white-space: pre-wrap; word-break: break-all; font: 12px/1.6 ui-monospace, Menlo, monospace; color: #b7c0d0; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>手环解锁码</h1>
+  <span class="build" id="build">浏览器版</span>
+  <div class="seg" id="seg">
+    <button data-order="old" class="on">旧算法</button>
+    <button data-order="new">新算法</button>
+  </div>
+</header>
+
+<div id="drop">
+  <b>拖一张截图进来</b><br>
+  也可以直接 Ctrl/Cmd+V 粘贴，或点这里选文件
+  <input type="file" id="file" accept="image/*" hidden>
+</div>
+<div id="bar"><i></i></div>
+
+<div id="card">
+  <div class="code" id="code">— — — — — — — — — —</div>
+  <div class="meta" id="meta"></div>
+  <div class="row">
+    <div class="field"><label>MAC / 蓝牙地址</label><input id="mac" spellcheck="false" placeholder="40:08:77:88:3C:75"></div>
+    <div class="field"><label>SN / 序列号</label><input id="sn" spellcheck="false" placeholder="73679/B6AFMN6WK01073"></div>
+  </div>
+  <div class="row"><button class="btn" id="copy">复制解锁码</button></div>
+  <details><summary>识别到的原始文本</summary><pre id="raw"></pre></details>
+</div>
+
+<footer>
+  全程在本机浏览器里跑，图片不上传、不联网（除了第一次加载模型）。模型 PP-OCRv6（tiny 优先，必要时自动切 small 高精度）。
+  <div id="status" style="margin-top:10px"></div>
+</footer>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
