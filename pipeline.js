@@ -36,7 +36,9 @@ async function fetchBuf(url, onProgress, retry = 1) {
   const chunks = [];
   let got = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const next = reader.read();
+    const guard = new Promise((_, rej) => setTimeout(() => rej(new Error("下载超时")), 20000));
+    const { done, value } = await Promise.race([next, guard]);
     if (done) break;
     chunks.push(value);
     got += value.length;
@@ -144,12 +146,18 @@ async function recognize(file) {
   const tinyEng = await loadTiny();
   let res = await extract(tinyEng, img);
   if (!(res.mac && res.sn) || P.conf(res.lines) < 0.95) {
-    try {
-      const smallEng = await loadSmall();
-      const res2 = await extract(tinyEng, img, { small: smallEng });
-      if ((res2.mac && res2.sn) || !(res.mac && res.sn)) res = res2;
-    } catch (e) {
-      console.warn("高精度模型没跑起来", e);
+    // 已经有能用的结果时最多等 8 秒；一个字都没认全就老实等高精度模型（否则用户什么也拿不到）
+    const wait = res.mac && res.sn ? SMALL_WAIT : 90000;
+    const smallEng = await ensureSmall(wait);
+    if (smallEng) {
+      try {
+        const res2 = await extract(tinyEng, img, { small: smallEng });
+        if ((res2.mac && res2.sn) || !(res.mac && res.sn)) res = res2;
+      } catch (e) {
+        console.warn("高精度模型没跑起来", e);
+      }
+    } else {
+      loadSmall().catch(() => {}); // 后台接着下，下一张就能用上
     }
   }
   say("<b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴");
@@ -169,5 +177,14 @@ async function recognize(file) {
   };
 }
 
-window.HB = { recognize, loadTiny, loadSmall };
+const SMALL_WAIT = 8000;
+
+async function ensureSmall(maxWait) {
+  if (small) return small;
+  const p = loadSmall().catch(() => null);
+  if (!maxWait) return null;
+  return Promise.race([p, new Promise((r) => setTimeout(() => r(null), maxWait))]);
+}
+
+window.HB = { recognize, loadTiny, loadSmall, ensureSmall };
 loadTiny().catch((e) => { say("<b>模型加载失败</b><br>" + e.message); console.error(e); });
