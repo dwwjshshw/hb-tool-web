@@ -360,6 +360,11 @@ window.addEventListener('drop', e => {
   mask.classList.remove('show');
   drop.classList.remove('hover');
   const f = firstFile(e.dataTransfer);
+  try {
+    console.log('[drop] types=' + JSON.stringify([...(e.dataTransfer?.types || [])]) +
+      ' files=' + JSON.stringify([...(e.dataTransfer?.files || [])].map(x => [x.name, x.size, x.type])) +
+      ' items=' + JSON.stringify([...(e.dataTransfer?.items || [])].map(x => [x.kind, x.type])));
+  } catch {}
   if (!f) {
     const uri = (e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || '';
     toast(uri ? '微信只给了文件路径，网页读不了——直接帮你打开选文件' : '没拿到图片，试试 Ctrl+V 粘贴', true);
