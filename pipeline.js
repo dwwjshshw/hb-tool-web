@@ -60,12 +60,12 @@ function loadTiny() {
       bootOrt();
       bar(0, "正在下载识别模型（约 6MB）");
       // det 占 30%、rec 占 70%
-      const got = [0, 0], tot = [1780590, 4462639];
-      const tick = (i) => (g, t) => {
+      const NOM = 6243229; // 两个模型的真实字节数（content-length 是 gzip 后的，不能用来算进度）
+      const got = [0, 0];
+      const tick = (i) => (g) => {
         got[i] = g;
-        if (t) tot[i] = t;
-        const frac = Math.min(1, (got[0] || 0) / tot[0] * 0.3 + (got[1] || 0) / tot[1] * 0.7);
-        bar(frac, `正在下载识别模型 ${mb(got[0] + got[1])} / ${mb(tot[0] + tot[1])} MB`);
+        const sum = got[0] + got[1];
+        bar(Math.min(1, sum / NOM), `正在下载识别模型 ${mb(sum)} / ${mb(NOM)} MB`);
       };
       const keysP = fetch("models/keys_tiny.txt").then((r) => r.text());
       const det = await session("models/PP-OCRv6_tiny_det.onnx", tick(0));
@@ -86,12 +86,12 @@ function loadSmall() {
     smallPending = (async () => {
       bootOrt();
       bar(0, "正在下载高精度模型（约 31MB，只需一次）");
-      const got = [0, 0], tot = [9880512, 21159378];
-      const tick = (i) => (g, t) => {
+      const NOM = 31039890;
+      const got = [0, 0];
+      const tick = (i) => (g) => {
         got[i] = g;
-        if (t) tot[i] = t;
-        const frac = Math.min(1, (got[0] || 0) / tot[0] * 0.32 + (got[1] || 0) / tot[1] * 0.68);
-        bar(frac, `正在下载高精度模型 ${mb(got[0] + got[1])} / ${mb(tot[0] + tot[1])} MB`);
+        const sum = got[0] + got[1];
+        bar(Math.min(1, sum / NOM), `正在下载高精度模型 ${mb(sum)} / ${mb(NOM)} MB（只需一次）`);
       };
       const keysP = fetch("models/keys_small.txt").then((r) => r.text());
       const det = await session("models/PP-OCRv6_small_det.onnx", tick(0));
