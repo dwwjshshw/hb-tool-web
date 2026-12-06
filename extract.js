@@ -19,6 +19,31 @@ export function zoomBox(lines) {
   return { x0: x0 - padX, y0: y0 - padY, x1: x1 + padX, y1: y1 + padY };
 }
 
+function fieldScore(lines, mac, sn) {
+  let s = 1;
+  for (const l of lines) {
+    const flat = l.text.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+    if (mac && flat.includes(mac.slice(0, 4))) s = Math.min(s, l.score);
+    else if (sn && flat.includes(sn.slice(0, 5))) s = Math.min(s, l.score);
+  }
+  return s;
+}
+
+function structScore(lines, mac) {
+  // 地址碎片的冒号分组越规整（都是 2 位十六进制一组），越可信
+  let best = 0;
+  for (const l of lines) {
+    const flat = l.text.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+    if (!mac || !flat.includes(mac.slice(0, 4))) continue;
+    const t = l.text.trim();
+    if (!t.includes(":") && !t.includes("：")) continue;
+    const groups = t.replace(/^[:：]+|[:：]+$/g, "").split(/[:：]/);
+    const good = groups.filter((g) => g.length === 2).length / groups.length;
+    if (good > best) best = good;
+  }
+  return best;
+}
+
 async function linesOf(ocr, img) {
   const raw = await ocr.lines(img);
   const lines = P.flipped(raw) ? raw.slice().reverse() : raw;
@@ -43,11 +68,16 @@ function voteField(cands, key) {
     if (!v) continue;
     const prev = tally.get(v);
     if (prev) prev.n += 1;
-    else tally.set(v, { n: 1, conf: P.conf(c.lines) });
+    else tally.set(v, { n: 1, conf: P.conf(c.lines), struct: structScore(c.lines, v) });
   }
   let best = null;
   for (const [v, info] of tally) {
-    if (!best || info.n > best.n || (info.n === best.n && info.conf > best.conf)) best = { v, ...info };
+    const st = key === "mac" ? info.struct : 0;
+    if (!best || info.n > best.n
+      || (info.n === best.n && st > best.struct)
+      || (info.n === best.n && st === best.struct && info.conf > best.conf)) {
+      best = { v, ...info, struct: st };
+    }
   }
   return best ? best.v : null;
 }
