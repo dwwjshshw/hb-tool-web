@@ -362,7 +362,9 @@ window.addEventListener('drop', e => {
   const f = firstFile(e.dataTransfer);
   if (!f) {
     const uri = (e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || '';
-    toast(uri ? '这是文件路径，网页读不了，请点框里选文件或 Ctrl+V' : '没拿到图片，试试 Ctrl+V 粘贴', true);
+    toast(uri ? '微信只给了文件路径，网页读不了——直接帮你打开选文件' : '没拿到图片，试试 Ctrl+V 粘贴', true);
+    // 拖拽本身是用户手势，这里可以直接拉起文件选择器，少一步点
+    setTimeout(() => file.click(), 60);
     return;
   }
   if (!f.size || f.size < 1024) { toast('拖进来的是空文件，按 Ctrl+V 粘贴截图试试', true); return; }
