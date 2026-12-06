@@ -365,7 +365,7 @@ window.addEventListener('drop', e => {
     toast(uri ? '这是文件路径，网页读不了，请点框里选文件或 Ctrl+V' : '没拿到图片，试试 Ctrl+V 粘贴', true);
     return;
   }
-  if (!f.size) { toast('拖进来的是空文件，按 Ctrl+V 粘贴截图试试', true); return; }
+  if (!f.size || f.size < 1024) { toast('拖进来的是空文件，按 Ctrl+V 粘贴截图试试', true); return; }
   if ((f.type || '').startsWith('image/')) send(f);
   else metaEl.textContent = '只支持图片文件：' + f.name;
 });

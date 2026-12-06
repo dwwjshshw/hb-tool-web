@@ -17,8 +17,14 @@ const barDone = () => ui()?.done?.();
 
 const mb = (n) => (n / 1048576).toFixed(1);
 
-async function fetchBuf(url, onProgress) {
-  const res = await fetch(url);
+async function fetchBuf(url, onProgress, retry = 1) {
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    if (retry > 0) return fetchBuf(url, onProgress, retry - 1);
+    throw e;
+  }
   if (!res.ok) throw new Error(url + " " + res.status);
   const total = Number(res.headers.get("content-length") || 0);
   if (!res.body || !total) {
@@ -42,10 +48,8 @@ async function fetchBuf(url, onProgress) {
   return out.buffer;
 }
 
-function session(url, onProgress) {
-  return fetchBuf(url, onProgress).then((buf) =>
-    ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }));
-}
+const OPT = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
+
 
 function bootOrt() {
   ort.env.wasm.wasmPaths = new URL("vendor/", document.baseURI).href;
@@ -68,9 +72,13 @@ function loadTiny() {
         bar(Math.min(1, sum / NOM), `正在下载识别模型 ${mb(sum)} / ${mb(NOM)} MB`);
       };
       const keysP = fetch("models/keys_tiny.txt").then((r) => r.text());
-      const det = await session("models/PP-OCRv6_tiny_det.onnx", tick(0));
-      const rec = await session("models/PP-OCRv6_tiny_rec.onnx", tick(1));
-      bar(1, "正在初始化识别引擎");
+      const bufs = await Promise.all([
+        fetchBuf("models/PP-OCRv6_tiny_det.onnx", tick(0)),
+        fetchBuf("models/PP-OCRv6_tiny_rec.onnx", tick(1)),
+      ]);
+      bar(1, "正在初始化识别引擎…");
+      const det = await ort.InferenceSession.create(bufs[0], OPT);
+      const rec = await ort.InferenceSession.create(bufs[1], OPT);
       const keys = await keysP;
       tiny = new Ocr(ort, det, rec, loadChars(keys));
       barDone();
@@ -94,9 +102,13 @@ function loadSmall() {
         bar(Math.min(1, sum / NOM), `正在下载高精度模型 ${mb(sum)} / ${mb(NOM)} MB（只需一次）`);
       };
       const keysP = fetch("models/keys_small.txt").then((r) => r.text());
-      const det = await session("models/PP-OCRv6_small_det.onnx", tick(0));
-      const rec = await session("models/PP-OCRv6_small_rec.onnx", tick(1));
-      bar(1, "正在初始化高精度引擎");
+      const bufs = await Promise.all([
+        fetchBuf("models/PP-OCRv6_small_det.onnx", tick(0)),
+        fetchBuf("models/PP-OCRv6_small_rec.onnx", tick(1)),
+      ]);
+      bar(1, "正在初始化高精度引擎（首次约 10 秒）…");
+      const det = await ort.InferenceSession.create(bufs[0], OPT);
+      const rec = await ort.InferenceSession.create(bufs[1], OPT);
       const keys = await keysP;
       small = new Ocr(ort, det, rec, loadChars(keys));
       barDone();
@@ -123,7 +135,12 @@ const STAGE = { rot: "已转正", zoom: "放大重认", small: "高精度重认"
 
 async function recognize(file) {
   const t0 = performance.now();
-  const img = await toImageData(file);
+  let img;
+  try {
+    img = await toImageData(file);
+  } catch (e) {
+    throw new Error("这张图浏览器没解出来（微信拖拽常常只给空文件）。请按 Ctrl+V 粘贴，或点框里选择文件。");
+  }
   const tinyEng = await loadTiny();
   let res = await extract(tinyEng, img);
   if (!(res.mac && res.sn) || P.conf(res.lines) < 0.95) {
