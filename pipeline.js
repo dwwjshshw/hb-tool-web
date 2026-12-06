@@ -11,12 +11,21 @@ let tiny = null, small = null, smallPending = null, tinyPending = null;
 
 const drop = () => document.getElementById("drop");
 const say = (html) => { const d = drop(); if (d) d.innerHTML = html; };
+const ui = () => window.HBUI || null;
+const bar = (frac, label) => ui()?.progress?.(frac, label);
+const barDone = () => ui()?.done?.();
+
+const mb = (n) => (n / 1048576).toFixed(1);
 
 async function fetchBuf(url, onProgress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(url + " " + res.status);
   const total = Number(res.headers.get("content-length") || 0);
-  if (!res.body || !total) { onProgress?.(1); return res.arrayBuffer(); }
+  if (!res.body || !total) {
+    const buf = await res.arrayBuffer();
+    onProgress?.(buf.byteLength, 0);
+    return buf;
+  }
   const reader = res.body.getReader();
   const chunks = [];
   let got = 0;
@@ -25,7 +34,7 @@ async function fetchBuf(url, onProgress) {
     if (done) break;
     chunks.push(value);
     got += value.length;
-    onProgress?.(got / total);
+    onProgress?.(got, total);
   }
   const out = new Uint8Array(got);
   let off = 0;
@@ -49,13 +58,20 @@ function loadTiny() {
   if (!tinyPending) {
     tinyPending = (async () => {
       bootOrt();
-      say("<b>正在加载识别模型</b> … 首次约 6MB");
-      const [det, rec, keys] = await Promise.all([
-        session("models/PP-OCRv6_tiny_det.onnx", (p) => say(`<b>正在加载识别模型</b> … ${Math.round(p * 100)}%`)),
-        session("models/PP-OCRv6_tiny_rec.onnx"),
-        fetch("models/keys_tiny.txt").then((r) => r.text()),
-      ]);
+      bar(0, "正在下载识别模型（约 6MB）");
+      // det 占 30%、rec 占 70%
+      const parts = [0, 0];
+      const tick = (i, w) => (got, total) => {
+        parts[i] = total ? Math.min(1, got / total) : 1;
+        bar(parts[0] * 0.3 + parts[1] * 0.7, `正在下载识别模型 ${mb(parts[0] * 1.7 + parts[1] * 4.3)} / 6.0 MB`);
+      };
+      const keysP = fetch("models/keys_tiny.txt").then((r) => r.text());
+      const det = await session("models/PP-OCRv6_tiny_det.onnx", tick(0, 0.3));
+      const rec = await session("models/PP-OCRv6_tiny_rec.onnx", tick(1, 0.7));
+      bar(1, "正在初始化识别引擎");
+      const keys = await keysP;
       tiny = new Ocr(ort, det, rec, loadChars(keys));
+      barDone();
       return tiny;
     })();
   }
@@ -67,12 +83,19 @@ function loadSmall() {
   if (!smallPending) {
     smallPending = (async () => {
       bootOrt();
-      const [det, rec, keys] = await Promise.all([
-        session("models/PP-OCRv6_small_det.onnx"),
-        session("models/PP-OCRv6_small_rec.onnx"),
-        fetch("models/keys_small.txt").then((r) => r.text()),
-      ]);
+      bar(0, "正在下载高精度模型（约 31MB，只需一次）");
+      const parts = [0, 0];
+      const tick = (i) => (got, total) => {
+        parts[i] = total ? Math.min(1, got / total) : 1;
+        bar(parts[0] * 0.32 + parts[1] * 0.68, `正在下载高精度模型 ${mb(parts[0] * 9.9 + parts[1] * 21.1)} / 31.0 MB`);
+      };
+      const keysP = fetch("models/keys_small.txt").then((r) => r.text());
+      const det = await session("models/PP-OCRv6_small_det.onnx", tick(0));
+      const rec = await session("models/PP-OCRv6_small_rec.onnx", tick(1));
+      bar(1, "正在初始化高精度引擎");
+      const keys = await keysP;
       small = new Ocr(ort, det, rec, loadChars(keys));
+      barDone();
       return small;
     })();
   }
@@ -109,6 +132,7 @@ async function recognize(file) {
     }
   }
   say("<b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴");
+  barDone();
   const ok = Boolean(res.mac && res.sn);
   return {
     ok,

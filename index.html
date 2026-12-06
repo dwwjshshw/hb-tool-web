@@ -51,6 +51,11 @@
             align-items:center;justify-content:center;color:var(--od);
             font-size:22px;font-weight:700;letter-spacing:.04em}
   #mask small{color:var(--muted);font-size:13px;font-weight:500;letter-spacing:0}
+  #loadbox{display:none;margin-top:14px}
+  #loadbox.show{display:block}
+  #loadtxt{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+  #loadbar{height:4px;background:#ececf1;border-radius:4px;overflow:hidden}
+  #loadbar i{display:block;height:100%;width:0;background:var(--o);border-radius:4px;transition:width .18s}
   #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-14px);z-index:200;
          background:#18181c;color:#fff;padding:11px 18px;border-radius:11px;font-size:14px;
          opacity:0;transition:.22s;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
@@ -72,6 +77,11 @@
   <div id="drop"><b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴</div>
   <input type="file" id="file" accept="image/*" hidden>
 
+  <div id="loadbox">
+    <div id="loadtxt"><span id="loadlabel">正在加载识别模型</span><span id="loadpct"></span></div>
+    <div id="loadbar"><i></i></div>
+  </div>
+
   <div class="card" id="card">
     <div class="code" id="code">----------</div>
     <div class="row"><label>MAC</label><input id="mac" spellcheck="false" placeholder="12 位十六进制"></div>
@@ -90,6 +100,24 @@
 <script src="vendor/ort.wasm.min.js"></script>
 <script type="module" src="pipeline.js"></script>
 <script>
+
+window.HBUI = {
+  progress(frac, label) {
+    const box = document.getElementById('loadbox');
+    if (!box) return;
+    box.classList.add('show');
+    document.getElementById('loadbar').firstElementChild.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+    if (label) document.getElementById('loadlabel').textContent = label;
+    document.getElementById('loadpct').textContent = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+  },
+  done() {
+    const box = document.getElementById('loadbox');
+    if (!box) return;
+    box.classList.remove('show');
+    document.getElementById('loadbar').firstElementChild.style.width = '0%';
+  },
+};
+
 const $ = s => document.querySelector(s);
 const drop = $('#drop'), file = $('#file'), card = $('#card'),
       codeEl = $('#code'), macEl = $('#mac'), snEl = $('#sn'),
@@ -289,6 +317,15 @@ async function send(f) {
   }
 }
 
+const firstFile = dt => {
+  if (!dt) return null;
+  if (dt.files && dt.files.length) return dt.files[0];
+  for (const it of Array.from(dt.items || [])) {
+    if (it.kind === 'file') { const f = it.getAsFile(); if (f) return f; }
+  }
+  return null;
+};
+
 drop.onclick = () => file.click();
 file.onchange = e => e.target.files[0] && send(e.target.files[0]);
 
@@ -322,12 +359,18 @@ window.addEventListener('drop', e => {
   dragDepth = 0;
   mask.classList.remove('show');
   drop.classList.remove('hover');
-  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (!f) return;
+  const f = firstFile(e.dataTransfer);
+  if (!f) {
+    const uri = (e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || '';
+    toast(uri ? '这是文件路径，网页读不了，请点框里选文件或 Ctrl+V' : '没拿到图片，试试 Ctrl+V 粘贴', true);
+    return;
+  }
   if ((f.type || '').startsWith('image/')) send(f);
   else metaEl.textContent = '只支持图片文件：' + f.name;
 });
 document.addEventListener('paste', e => {
+  const f = firstFile(e.clipboardData);
+  if (f) { send(f); return; }
   for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { send(it.getAsFile()); break; }
 });
 macEl.oninput = () => recalc(false);
