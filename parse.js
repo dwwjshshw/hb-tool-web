@@ -13,7 +13,7 @@ export const lt = (s) => s.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
 const noise = (t) => t.includes(":") || t.includes("：") || t.includes(" ");
 const onlySn = (s) => s.replace(/[^0-9A-Z/]/g, "").toUpperCase();
 
-function fill(t, lines, y) {
+function fill(t, lines, y, x0, x1) {
   const need = 20 - t.length;
   if (need <= 0) return t;
   const exact = [], loose = [];
@@ -21,12 +21,22 @@ function fill(t, lines, y) {
     if (noise(ln.text)) continue;
     const frag = lt(ln.text);
     if (!/^\d+$/.test(frag)) continue;
+    // 补尾巴的碎片必须和序列号在同一列附近，避免抓到别处的水印/时间残片
+    if (x0 != null && x1 != null && ln.x0 != null && ln.x1 != null) {
+      const overlap = Math.min(x1, ln.x1) - Math.max(x0, ln.x0);
+      const width = Math.max(1, ln.x1 - ln.x0);
+      if (overlap < width * 0.3) continue;
+    }
     const d = y == null ? 0 : Math.abs(ln.y - y);
     if (frag.length === need) exact.push([d, frag]);
     else if (frag.length < need) loose.push([d, frag]);
   }
   if (exact.length) {
+    // 有多个同长度候选时，取最近的一条；但如果次近的和它离得一样近（说明有歧义），宁可不补
     exact.sort((a, b) => a[0] - b[0]);
+    if (exact.length > 1 && exact[1][0] - exact[0][0] < 0.5 * Math.max(1, Math.abs(exact[0][0]) + 1)) {
+      return t;
+    }
     return t + exact[0][1];
   }
   if (loose.length) {
@@ -58,15 +68,15 @@ function valid(t) {
   return /^\d{5}\/[0-9A-Z]{14}$/.test(t) ? t : null;
 }
 
-export function csn(parts, lines, y) {
+export function csn(parts, lines, y, x0, x1) {
   const head = onlySn(parts[0] || "");
   if (head.length >= 6 && head.length < 20 && lines) {
-    const done = valid(fill(head, lines, y));
+    const done = valid(fill(head, lines, y, x0, x1));
     if (done) return done;
   }
   let t = onlySn(parts.join(""));
   if (t.length > 20) return null;
-  if (t.length >= 6 && t.length < 20 && lines) t = fill(t, lines, y);
+  if (t.length >= 6 && t.length < 20 && lines) t = fill(t, lines, y, x0, x1);
   return valid(t);
 }
 
@@ -159,7 +169,7 @@ export function byLabel(lines) {
           if (!frag) break;
           parts.push(frag);
         }
-        if (parts.length) sn = csn(parts, lines, lines[i].y);
+        if (parts.length) sn = csn(parts, lines, lines[i].y, lines[i].x0, lines[i].x1);
       }
     }
   }
@@ -198,7 +208,7 @@ export function extGlobal(lines) {
       const frag = lt(t2.text);
       if (frag.length >= 2 && /^[0-9A-Za-z]{2,16}$/.test(frag)) parts.push(frag);
     }
-    sn = csn(parts, lines, lines[i].y);
+    sn = csn(parts, lines, lines[i].y, lines[i].x0, lines[i].x1);
   }
   return [mac, sn];
 }

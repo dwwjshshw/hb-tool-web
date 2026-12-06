@@ -29,6 +29,19 @@ function fieldScore(lines, mac, sn) {
   return s;
 }
 
+function flatText(t) { return t.replace(/[^0-9A-Za-z/]/g, "").toUpperCase(); }
+
+// 这个字段是不是「一行就读全了」——比拼接+补尾巴猜出来的可信
+function cleanIn(lines, value, kinds) {
+  if (!value) return false;
+  const v = value.replace(/\//g, "");
+  for (const l of lines) {
+    const t = flatText(l.text).replace(/\//g, "");
+    if (t.includes(v)) return true;
+  }
+  return false;
+}
+
 function structScore(lines, mac) {
   // 地址碎片的冒号分组越规整（都是 2 位十六进制一组），越可信
   let best = 0;
@@ -66,17 +79,25 @@ function voteField(cands, key) {
   for (const c of cands) {
     const v = c[key];
     if (!v) continue;
+    const clean = cleanIn(c.lines, v) ? 1 : 0;
     const prev = tally.get(v);
-    if (prev) prev.n += 1;
-    else tally.set(v, { n: 1, conf: P.conf(c.lines), struct: structScore(c.lines, v) });
+    if (prev) {
+      prev.n += 1;
+      prev.clean += clean;
+    } else {
+      tally.set(v, { n: 1, clean, conf: P.conf(c.lines), struct: structScore(c.lines, v) });
+    }
   }
   let best = null;
   for (const [v, info] of tally) {
     const st = key === "mac" ? info.struct : 0;
-    if (!best || info.n > best.n
-      || (info.n === best.n && st > best.struct)
-      || (info.n === best.n && st === best.struct && info.conf > best.conf)) {
-      best = { v, ...info, struct: st };
+    // 优先：一行读全的票数 > 总票数 > 冒号规整度 > 信心
+    const score = [info.clean, info.n, st, info.conf];
+    if (!best || score[0] > best.score[0]
+      || (score[0] === best.score[0] && score[1] > best.score[1])
+      || (score[0] === best.score[0] && score[1] === best.score[1] && score[2] > best.score[2])
+      || (score[0] === best.score[0] && score[1] === best.score[1] && score[2] === best.score[2] && score[3] > best.score[3])) {
+      best = { v, score };
     }
   }
   return best ? best.v : null;
@@ -170,6 +191,6 @@ export async function extract(ocr, img, opts = {}) {
     lines: winner ? winner.lines : lines,
     stage: winner ? winner.tag : stage,
     rotated,
-    votes: cands.map((c) => [c.tag, c.mac, c.sn]),
+    votes: cands.map((c) => [c.tag, c.mac, c.sn, +P.conf(c.lines).toFixed(3)]),
   };
 }
