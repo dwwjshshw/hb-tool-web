@@ -143,6 +143,18 @@ async function recognize(file) {
   } catch (e) {
     throw new Error("这张图浏览器没解出来（微信拖拽常常只给空文件）。请按 Ctrl+V 粘贴，或点框里选择文件。");
   }
+  // 微信拖拽有时给的是空白占位图，先看一眼整图是不是几乎没有内容
+  {
+    const d = img.data;
+    let sum = 0, sum2 = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4 * 37) {
+      const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      sum += v; sum2 += v * v; n++;
+    }
+    const mean = sum / Math.max(1, n);
+    const sd = Math.sqrt(Math.max(0, sum2 / Math.max(1, n) - mean * mean));
+    if (sd < 3) throw new Error("这张图几乎是纯色（微信拖拽有时只给空白占位图）。请按 Ctrl+V 粘贴，或点框里选择文件。");
+  }
   const tinyEng = await loadTiny();
   let res = await extract(tinyEng, img);
   if (!(res.mac && res.sn) || P.conf(res.lines) < 0.95) {
