@@ -120,8 +120,44 @@ function loadSmall() {
   return smallPending;
 }
 
+async function materialize(file) {
+  // 微信拖拽给的是「延迟交付」的文件：直接拿去解码会失败，先把字节读出来让它落地
+  try {
+    if (file && typeof file.arrayBuffer === "function") {
+      const buf = await file.arrayBuffer();
+      if (buf && buf.byteLength > 0) {
+        return buf.byteLength === file.size ? file : new Blob([buf], { type: file.type || "image/jpeg" });
+      }
+    }
+  } catch (e) {
+    console.warn("读文件失败，退回原对象", e);
+  }
+  return file;
+}
+
+async function decodeBitmap(blob) {
+  for (const opts of [{ colorSpaceConversion: "none" }, undefined]) {
+    try {
+      return await createImageBitmap(blob, opts);
+    } catch (e) {
+      console.warn("createImageBitmap 失败", opts, e);
+    }
+  }
+  // 最后一条路：交给 <img> 解码
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    return im;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+}
+
 async function toImageData(file) {
-  const bmp = await createImageBitmap(file, { colorSpaceConversion: "none" });
+  const data = await materialize(file);
+  const bmp = await decodeBitmap(data);
   const cv = document.createElement("canvas");
   cv.width = bmp.width;
   cv.height = bmp.height;
