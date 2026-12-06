@@ -60,14 +60,16 @@ function loadTiny() {
       bootOrt();
       bar(0, "正在下载识别模型（约 6MB）");
       // det 占 30%、rec 占 70%
-      const parts = [0, 0];
-      const tick = (i, w) => (got, total) => {
-        parts[i] = total ? Math.min(1, got / total) : 1;
-        bar(parts[0] * 0.3 + parts[1] * 0.7, `正在下载识别模型 ${mb(parts[0] * 1.7 + parts[1] * 4.3)} / 6.0 MB`);
+      const got = [0, 0], tot = [1780590, 4462639];
+      const tick = (i) => (g, t) => {
+        got[i] = g;
+        if (t) tot[i] = t;
+        const frac = Math.min(1, (got[0] || 0) / tot[0] * 0.3 + (got[1] || 0) / tot[1] * 0.7);
+        bar(frac, `正在下载识别模型 ${mb(got[0] + got[1])} / ${mb(tot[0] + tot[1])} MB`);
       };
       const keysP = fetch("models/keys_tiny.txt").then((r) => r.text());
-      const det = await session("models/PP-OCRv6_tiny_det.onnx", tick(0, 0.3));
-      const rec = await session("models/PP-OCRv6_tiny_rec.onnx", tick(1, 0.7));
+      const det = await session("models/PP-OCRv6_tiny_det.onnx", tick(0));
+      const rec = await session("models/PP-OCRv6_tiny_rec.onnx", tick(1));
       bar(1, "正在初始化识别引擎");
       const keys = await keysP;
       tiny = new Ocr(ort, det, rec, loadChars(keys));
@@ -84,10 +86,12 @@ function loadSmall() {
     smallPending = (async () => {
       bootOrt();
       bar(0, "正在下载高精度模型（约 31MB，只需一次）");
-      const parts = [0, 0];
-      const tick = (i) => (got, total) => {
-        parts[i] = total ? Math.min(1, got / total) : 1;
-        bar(parts[0] * 0.32 + parts[1] * 0.68, `正在下载高精度模型 ${mb(parts[0] * 9.9 + parts[1] * 21.1)} / 31.0 MB`);
+      const got = [0, 0], tot = [9880512, 21159378];
+      const tick = (i) => (g, t) => {
+        got[i] = g;
+        if (t) tot[i] = t;
+        const frac = Math.min(1, (got[0] || 0) / tot[0] * 0.32 + (got[1] || 0) / tot[1] * 0.68);
+        bar(frac, `正在下载高精度模型 ${mb(got[0] + got[1])} / ${mb(tot[0] + tot[1])} MB`);
       };
       const keysP = fetch("models/keys_small.txt").then((r) => r.text());
       const det = await session("models/PP-OCRv6_small_det.onnx", tick(0));
