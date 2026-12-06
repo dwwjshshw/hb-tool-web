@@ -120,18 +120,23 @@ function loadSmall() {
   return smallPending;
 }
 
-async function materialize(file) {
-  // 微信拖拽给的是「延迟交付」的文件：直接拿去解码会失败，先把字节读出来让它落地
-  try {
-    if (file && typeof file.arrayBuffer === "function") {
+async function readBytes(file, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try {
       const buf = await file.arrayBuffer();
-      if (buf && buf.byteLength > 0) {
-        return buf.byteLength === file.size ? file : new Blob([buf], { type: file.type || "image/jpeg" });
-      }
+      if (buf && buf.byteLength > 0) return buf;
+    } catch (e) {
+      console.warn(`读文件失败（第 ${i + 1} 次）`, e.name || e);
     }
-  } catch (e) {
-    console.warn("读文件失败，退回原对象", e);
+    await new Promise((r) => setTimeout(r, 150 * (i + 1)));
   }
+  return null;
+}
+
+async function materialize(file) {
+  // 微信拖拽给的是「延迟交付 / 沙盒容器」里的文件，直接解码会 NotReadableError，先把字节读出来
+  const buf = await readBytes(file);
+  if (buf) return buf.byteLength === file.size ? file : new Blob([buf], { type: file.type || "image/jpeg" });
   return file;
 }
 
@@ -177,7 +182,9 @@ async function recognize(file) {
   try {
     img = await toImageData(file);
   } catch (e) {
-    throw new Error("这张图浏览器没解出来（微信拖拽常常只给空文件）。请按 Ctrl+V 粘贴，或点框里选择文件。");
+    const err = new Error("浏览器读不到这个文件（微信沙盒里的临时文件常这样）。已帮你打开文件选择器，或者直接 Ctrl+V 粘贴。");
+    err.openPicker = true;
+    throw err;
   }
   // 微信拖拽有时给的是空白占位图，先看一眼整图是不是几乎没有内容
   {

@@ -311,7 +311,8 @@ async function send(f) {
     metaEl.textContent = String(e.message || e);
     lastValid = false;
     beep('bad');
-    toast('出错了，手动填一下', true);
+    toast(String(e.message || e), true);
+    if (e && e.openPicker) setTimeout(() => file.click(), 80);
   } finally {
     drop.innerHTML = '<b>整页都能拖</b><br>或者点这里选择文件 / Ctrl+V 粘贴';
   }
